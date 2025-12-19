@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>NEON DIVE - SKYLINK</title>
+    <style>
+        /* === 基礎重置，防止跑版 === */
+        html, body {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: #000205; 
+            font-family: 'Courier New', Courier, monospace;
+            touch-action: none;
+            user-select: none; /* 禁止選取文字 */
+            -webkit-user-select: none;
+        }
+
+        .hidden { display: none !important; }
+        .full-screen { 
+            position: absolute; 
+            top: 0; left: 0; 
+            width: 100%; height: 100%; 
+            overflow: hidden;
+            transform-origin: center;
+            will-change: transform;
+        }
+
+        /* === HOST UI === */
+        #host-view { z-index: 10; }
+        
+        #ui-layer { 
+            position: absolute; 
+            top: 0; left: 0; 
+            width: 100%; height: 100%; 
+            pointer-events: none; 
+            display: flex; 
+            flex-direction: column; 
+            justify-content: space-between; 
+            padding: 20px; 
+            box-sizing: border-box; 
+            z-index: 10; 
+        }
+100% { transform: rotate(360deg); } }
+
+        .top-bar-container { display: flex; justify-content: space-between; width: 100%; }
+        .hud-text { color: #0ff; text-shadow: 0 0 10px #0ff; font-size: 20px; text-align: center; }
+        
+        .center-panel { 
+            position: absolute; top: 50%; left: 50%; 
+            transform: translate(-50%, -50%); text-align: center; 
+            pointer-events: auto; 
+            background: rgba(0, 20, 30, 0.9); 
+            border: 2px solid #0ff; padding: 30px; 
+            border-radius: 10px; box-shadow: 0 0 30px #0ff; 
+            z-index: 20; min-width: 400px; max-width: 90%; 
+        }
+
+        h1 { color: #fff; margin: 0 0 20px 0; letter-spacing: 5px; text-transform: uppercase; text-shadow: 0 0 10px #f0f; }
+        
+        .id-display { 
+            font-size: 40px; 
+            color: #ff0; 
+            font-weight: bold; 
+            margin: 20px 0; 
+            letter-spacing: 3px; 
+            cursor: pointer; /* 確保滑鼠變成手指 */
+            transition: color 0.2s, transform 0.1s; 
+        }
+        .id-display:hover { color: #fff; text-shadow: 0 0 10px #ff0; }
+        .id-display:active { transform: scale(0.95); }
+        
+        .status { color: #aaa; margin-top: 10px; font-size: 14px; }
+        
+        #qrcode-container { margin-top: 15px; min-height: 180px; display: flex; justify-content: center; align-items: center; }
+        #qrcode { display: inline-block; background: white; padding: 10px; border-radius: 4px; }
+        #qrcode img { display: block; }
+        #manual-link { display: none; }
+
+        .top-hud { font-size: 32px; font-weight: bold; text-shadow: 0 0 5px currentColor; display: flex; gap: 30px; }
+        #score-board { color: #f0f; }
+        #time-board { color: #ff0; }
+        #speed-board { color: #0ff; font-size: 20px; margin-top: 10px; text-align: right;} 
+        .time-danger { color: #f00 !important; animation: blink 0.5s infinite; }
+        @keyframes blink { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
+        
+        #log-area { font-size: 12px; color: #0f0; opacity: 0.7; max-height: 100px; overflow: hidden; text-align: left; pointer-events: none; }
+        
+        .btn-green { margin-top:20px; padding:10px 30px; font-size:20px; background:#0f0; border:none; cursor:pointer; font-weight: bold; color: #000; }
+        .btn-debug { background: #333; color: #fff; border: 1px solid #666; font-size: 14px; padding: 5px 10px; margin-top: 10px; cursor: pointer; }
+        .btn-debug:hover { background: #555; }
+        #btn-disconnect { pointer-events: auto; background: rgba(255, 0, 0, 0.3); border: 1px solid #f00; color: #f00; padding: 5px 10px; font-family: inherit; cursor: pointer; font-size: 14px; transition: 0.3s; }
+        #btn-disconnect:hover { background: rgba(255, 0, 0, 0.8); color: #fff; }
+        
+        .floating-text { position: absolute; font-weight: bold; font-size: 24px; pointer-events: none; animation: floatUp 1s forwards; text-shadow: 0 0 5px black; }
+        @keyframes floatUp { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(-50px); opacity: 0; } }
+        
+        .color-indicator { display: inline-block; width: 20px; height: 20px; border-radius: 50%; background: #fff; vertical-align: middle; margin-left: 5px; border: 2px solid white; }
+        #vib-indicator { color: #444; font-size: 30px; margin-top: 5px; transition: 0.1s; display: inline-block; }
+        .vib-active { color: #ff0 !important; text-shadow: 0 0 15px #ff0; transform: scale(1.2) rotate(5deg); }
+        .player-count-badge { font-size: 16px; color: #0ff; border: 1px solid #0ff; padding: 5px 15px; border-radius: 20px; display: inline-block; margin-bottom: 20px; background: rgba(0, 255, 255, 0.1); letter-spacing: 1px; }
+        
+        #damage-overlay { 
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; 
+            background: radial-gradient(circle, transparent 60%, rgba(255, 0, 0, 0.6) 90%, rgba(200, 0, 0, 0.9) 100%); 
+            box-shadow: inset 0 0 50px rgba(255, 0, 0, 0.5); 
+            opacity: 0; transition: opacity 0.2s ease-out; z-index: 5; mix-blend-mode: hard-light; 
+        }
+
+        #game-over-msg {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            background: rgba(0, 0, 0, 0.85); color: red; 
+            font-size: 60px; font-weight: bold; text-shadow: 0 0 20px red; 
+            z-index: 50; backdrop-filter: blur(5px);
+        }
+
+        /* CLIENT UI */
+        #client-view { background: #111; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 100; }
+        .ctrl-btn { width: 120px; height: 120px; border-radius: 50%; border: 4px solid #fff; font-size: 24px; font-weight: bold; color: #fff; display: flex; align-items: center; justify-content: center; margin: 20px; user-select: none; cursor: pointer; transition: 0.1s; }
+        .ctrl-btn:active, .ctrl-btn.active { transform: scale(0.95); opacity: 0.8; }
+        #btn-gas { background: rgba(255, 0, 0, 0.3); border-color: #f05; box-shadow: 0 0 20px #f05; }
+        #btn-fire { background: rgba(0, 255, 0, 0.3); border-color: #0f0; box-shadow: 0 0 20px #0f0; width: 150px; height: 150px; font-size: 30px;}
+        #joystick-area { width: 300px; height: 300px; background: rgba(255, 255, 255, 0.1); border: 2px dashed #555; border-radius: 50%; position: relative; margin-bottom: 30px; touch-action: none; }
+        #joystick-knob { width: 80px; height: 80px; background: #0ff; border-radius: 50%; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); box-shadow: 0 0 15px #0ff; pointer-events: none; }
+        .client-status { color: #888; margin-top: 10px; font-size: 14px; }
+        .controls-row { display: flex; width: 100%; justify-content: space-around; align-items: center; }
+        .preview-warning { border: 1px dashed #666; padding: 20px; color: #aaa; font-size: 14px; background: rgba(0,0,0,0.5); }
+    </style>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head>
+<body>
+
+    <div id="host-view" class="full-screen">
+        <div id="damage-overlay"></div>
+        <div id="ui-layer">
+            <div class="top-bar-container">
+                <div id="log-area">SYSTEM INITIALIZING...</div>
+                <div style="text-align: right;">
+                    <div class="top-hud">
+                        <div id="time-board">TIME: 30.0</div>
+                        <div id="score-board">SCORE: 0</div>
+                    </div>
+                    <div id="speed-board">SPEED: x1.0</div>
+                    <div id="vib-indicator" title="Vibration Test Indicator">📳</div>
+                    <br>
+                    <button id="btn-disconnect" class="hidden" style="margin-top: 10px;">[ DISCONNECT ]</button>
+                </div>
+            </div>
+            
+            <div id="game-over-msg" class="hidden">
+                GAME OVER
+                <div style="font-size: 20px; color: white; margin-top: 10px;">PRESS SPACE TO RESTART</div>
+            </div>
+<div class="ch-ring"></div>
+                <div class="ch-lines"></div>
+            </div>
+
+            <div class="hud-text">
+                COLOR: <span id="hud-color">RED</span> <span id="hud-color-icon" class="color-indicator"></span> | 
+                FIRE: <span id="hud-fire" style="color:#333">OFF</span> | 
+                PITCH: <span id="hud-pitch">0</span> | 
+                ROLL: <span id="hud-roll">0</span>
+            </div>
+        </div>
+
+        <div id="connect-panel" class="center-panel">
+            <h1>Skylink Host</h1>
+            <div id="panel-state-connect">
+                <div class="status">Step 1: Scan to Connect Controller</div>
+                <div id="qrcode-container"><div id="qrcode"></div></div>
+                <div id="manual-link"></div>
+                <div id="host-id" class="id-display" style="font-size: 24px;" title="點擊複製 ID">ID: Connecting...</div>
+                <div id="connection-status" style="margin-top:20px; color: orange;">Init PeerJS...</div>
+            </div>
+
+            <div id="panel-state-ready" class="hidden">
+                <div style="font-size: 26px; color: #0f0; margin-bottom: 10px; text-shadow: 0 0 10px #0f0; letter-spacing: 2px;">NEURAL LINK ESTABLISHED</div>
+                <div id="player-count-display" class="player-count-badge">PILOTS: 1</div>
+                <div id="calib-status" style="font-size: 18px; color: #ff0; animation: blink 1s infinite; margin-top: 10px;">INITIALIZING SENSORS...</div>
+                <div style="font-size: 14px; color: #aaa; margin-top: 15px;">Awaiting calibration sequence...</div>
+                <br>
+                <button id="btn-start" class="hidden btn-green">ENGAGE SYSTEM (START)</button>
+                <button id="btn-force-start" class="btn-debug" style="margin-top:20px; color: #aaa;">OVERRIDE & START</button>
+            </div>
+
+            <div id="preview-controls">
+                <div class="status" style="color:#888; font-size: 12px;">NO PHONE?</div>
+                <button id="btn-debug-start" class="btn-debug">KEYBOARD MODE</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="client-view" class="full-screen hidden">
+        <h2 style="color:#0ff; margin-bottom: 10px;">NEON DIVE CONTROLLER</h2>
+        <div id="client-status" class="client-status">Connecting to Host...</div>
+        <div id="joystick-area"><div id="joystick-knob"></div></div>
+        <div class="controls-row">
+            <div id="btn-gas" class="ctrl-btn">COLOR</div>
+            <div id="btn-fire" class="ctrl-btn">FIRE</div>
+        </div>
+        <div style="color: #444; font-size: 10px; margin-top: 20px;">ID: <span id="client-id-display">...</span></div>
+    </div>
+
+<script>
+    const urlParams = new URLSearchParams(window.location.search);
+    const targetHostId = urlParams.get('join');
+    const isClientMode = !!targetHostId;
+    const CONF = { passcode: "1234" };
+
+    const elHostView = document.getElementById('host-view');
+    const elConnectPanel = document.getElementById('connect-panel');
+    const elLog = document.getElementById('log-area');
+    const elStatus = document.getElementById('connection-status');
+    const elHostId = document.getElementById('host-id');
+    const elManualLink = document.getElementById('manual-link');
+    
+    const elClientView = document.getElementById('client-view');
+    const elClientStatus = document.getElementById('client-status');
+    const elJoystick = document.getElementById('joystick-area');
+    const elKnob = document.getElementById('joystick-knob');
+    const btnGas = document.getElementById('btn-gas');
+    const btnFire = document.getElementById('btn-fire');
+
+    let peer;
+    let conn;
+
+    const peerConfig = { config: { 'iceServers': [{ urls: 'stun:stun.l.google.com:19302' }] }, debug: 1 };
+    let inputHost = { pitch: 0, roll: 0, gas: false, fire: false };
+    
+    const elPanelConnect = document.getElementById('panel-state-connect');
+    const elPanelReady = document.getElementById('panel-state-ready');
+    const elCalibStatus = document.getElementById('calib-status');
+    const elPreviewControls = document.getElementById('preview-controls');
+    const elPlayerCount = document.getElementById('player-count-display');
+    const elStartBtn = document.getElementById('btn-start');
+    const elForceStartBtn = document.getElementById('btn-force-start');
+    const elDisconnectBtn = document.getElementById('btn-disconnect');
+    const elDebugBtn = document.getElementById('btn-debug-start');
+
+    let gameActive = false;
+    let isGameOver = false;
+    let score = 0;
+    let timeLeft = 30.0;
+    let speed = 0.5;
+    
+    const elScore = document.getElementById('score-board');
+    const elTime = document.getElementById('time-board');
+    const elSpeed = document.getElementById('speed-board');
+    const elGameOver = document.getElementById('game-over-msg');
+    const elDamageOverlay = document.getElementById('damage-overlay');
+    let scene, camera, renderer, composer, playerGroup;
+    let objects = [], bullets = [], particles = [], shockwaves = [], sceneryObjects = [], exhaustParticles = [];
+    let currentColorIndex = 0;
+    const COLOR_NAMES = ["RED", "BLUE", "YELLOW"];
+    const COLOR_CSS = ["#ff0055", "#0088ff", "#ffff00"];
+    
+    let screenShake = 0;
+    let cameraShake = 0;
+    let fireRainActive = false;
+    let lastGasState = false;
+    let lastTime = Date.now();
+    const keys = { w: false, s: false, a: false, d: false };
+    let frame = 0;
+    let spawnDistanceCounter = 0;
+
+    const resCache = { geometries: {}, materials: {} };
+    let shipGlowMats = []; 
+
+    function log(msg) {
+        if (!elLog) return;
+        if (elLog.innerHTML.length > 2000) elLog.innerHTML = "";
+        elLog.innerHTML = `> ${msg}<br>` + elLog.innerHTML;
+    }
+
+    function showFloatingText(text, color) {
+        const div = document.createElement('div');
+        div.className = 'floating-text';
+        div.innerText = text;
+        div.style.color = color;
+        div.style.left = '50%';
+        div.style.top = '40%';
+        div.style.transform = 'translate(-50%, -50%)';
+        document.body.appendChild(div);
+        setTimeout(() => document.body.removeChild(div), 1000);
+    }
+
+    function shoot() {
+        if (!resCache.geometries.bullet) resCache.geometries.bullet = new THREE.SphereGeometry(0.2, 10, 10);
+        if (!resCache.materials.bullet) resCache.materials.bullet = new THREE.MeshBasicMaterial({ color: 0x00ff00 });
+
+        const bullet = new THREE.Mesh(resCache.geometries.bullet, resCache.materials.bullet);
+        bullet.position.copy(playerGroup.position);
+        bullet.position.z -= 2; 
+
+        // === 關鍵修改：計算子彈的速度向量 (基於飛機當前的旋轉) ===
+        const bulletSpeed = 2.5; 
+        const vector = new THREE.Vector3(0, 0, -1); // 飛機的局部前方
+        vector.applyQuaternion(playerGroup.quaternion); // 轉換為世界方向
+        vector.multiplyScalar(bulletSpeed); // 加上速度大小
+        
+        bullet.userData.velocity = vector; // 儲存速度向量
+        // ========================================================
+
+        scene.add(bullet);
+        bullets.push(bullet);
+        playerGroup.position.z += 0.2; // 後座力
+    }
+
+    function createExplosion(pos, color, type = 'normal') {
+        const count = (type === 'heavy' || type === 'fire') ? 20 : 15; 
+        // === 優化：使用快取的幾何體 ===
+        if (!resCache.geometries.explosionTetra) resCache.geometries.explosionTetra = new THREE.TetrahedronGeometry(1.0, 0); 
+        const geo = resCache.geometries.explosionTetra;
+        const fireColors = [0xff0000, 0xff5500, 0xffff00];
+
+        for (let i = 0; i < count; i++) {
+            let pColor = color;
+            if (type === 'fire') pColor = fireColors[Math.floor(Math.random() * 3)];
+            const mat = new THREE.MeshBasicMaterial({ color: pColor }); // 材質保留新建，因為顏色多變，但幾何體重用了
+            const particle = new THREE.Mesh(geo, mat);
+            // 根據類型縮放
+            const s = type === 'heavy' ? 1.2 : 0.8;
+            particle.scale.setScalar(s); 
+            particle.position.copy(pos);
+            let speedScale = (type === 'heavy' || type === 'fire') ? 3.0 : 2.0; 
+            particle.userData = {
+                vel: new THREE.Vector3((Math.random() - 0.5) * speedScale, (Math.random() - 0.5) * speedScale, (Math.random() - 0.5) * speedScale),
+                life: 1.0 + Math.random() * 0.5, 
+                rotSpeed: { x: Math.random() * 0.2, y: Math.random() * 0.2 }
+            };
+            scene.add(particle);
+            particles.push(particle);
+        }
+
+        if (type === 'heavy' || type === 'fire') {
+            if (!resCache.geometries.shockwave) resCache.geometries.shockwave = new THREE.RingGeometry(0.1, 0.5, 32);
+            const waveGeo = resCache.geometries.shockwave;
+            const waveMat = new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.8, side: THREE.DoubleSide });
+            const wave = new THREE.Mesh(waveGeo, waveMat);
+            wave.position.copy(pos);
+            wave.lookAt(playerGroup.position); 
+            wave.userData = { scaleSpeed: 2.0, opacitySpeed: 2.0, life: 0.5 };
+            scene.add(wave);
+            shockwaves.push(wave);
+        }
+    }
+
+    // 新增：環的通過特效
+    function createRingEffect(pos, color) {
+        const particleCount = 20;
+        // === 優化：使用快取幾何體 ===
+        if (!resCache.geometries.effectBox) resCache.geometries.effectBox = new THREE.BoxGeometry(0.2, 0.2, 0.2);
+        const geometry = resCache.geometries.effectBox;
+        const material = new THREE.MeshBasicMaterial({ color: color });
+        
+        for (let i = 0; i < particleCount; i++) {
+            const mesh = new THREE.Mesh(geometry, material);
+            mesh.position.copy(pos);
+            
+            // 在 XY 平面上隨機擴散
+            const angle = Math.random() * Math.PI * 2;
+            const speed = 2.0 + Math.random() * 2.0;
+            mesh.userData = {
+                vel: new THREE.Vector3(Math.cos(angle) * speed, Math.sin(angle) * speed, Math.random() - 0.5),
+                life: 1.0,
+                rotSpeed: { x: Math.random(), y: Math.random() }
+            };
+            scene.add(mesh);
+            particles.push(mesh);
+        }
+    }
+
+    function spawnEngineParticle() {
+        const pos = playerGroup.position.clone();
+        pos.z += 1.8; pos.x += (Math.random() - 0.5) * 0.2; pos.y += (Math.random() - 0.5) * 0.2;
+        
+        // === 優化：重複使用幾何體與材質，大幅減少 Garbage Collection ===
+        if (!resCache.geometries.particle) resCache.geometries.particle = new THREE.BoxGeometry(0.1, 0.1, 0.1);
+        if (!resCache.materials.particle) resCache.materials.particle = new THREE.MeshBasicMaterial({ color: 0xffffaa });
+        
+        const p = new THREE.Mesh(resCache.geometries.particle, resCache.materials.particle);
+        p.position.copy(pos);
+        p.userData = { life: 0.5 + Math.random() * 0.3, maxLife: 0.8, velZ: 0.5 + Math.random() * 0.5 };
+        scene.add(p);
+        exhaustParticles.push(p);
+    }
+
+    function spawnRing() {
+        const geometry = new THREE.TorusGeometry(3.3, 0.22, 8, 20); 
+        const colorIdx = Math.floor(Math.random() * 3);
+        const material = new THREE.MeshBasicMaterial({ color: parseInt(COLOR_CSS[colorIdx].replace('#','0x')) });
+        const ring = new THREE.Mesh(geometry, material);
+        // === 修正：高度範圍改為 [-3, 1] ===
+        // 這樣最低只會到 -3，不會太低，同時最高 1 也不會擋住視線
+        // === 修正：寬度範圍擴大 1.1 倍 (原本 12 -> 13.2) ===
+        ring.position.set((Math.random()*13.2)-6.6, (Math.random()*4)-3, -100);
+        // ===================================
+        ring.userData = { type: 'ring', active: true, colorIdx: colorIdx, initX: ring.position.x, phase: Math.random()*Math.PI*2 };
+        scene.add(ring);
+        objects.push(ring);
+    }
+
+    function spawnEnemy() {
+        if (!resCache.geometries.enemyCore) {
+            resCache.geometries.enemyCore = new THREE.OctahedronGeometry(1.5, 0); 
+            resCache.geometries.enemyCage = new THREE.IcosahedronGeometry(2.2, 0); 
+            resCache.materials.enemyCore = new THREE.MeshPhongMaterial({ color: 0x330000, emissive: 0xff0000, emissiveIntensity: 2.0, flatShading: true, shininess: 100 });
+            resCache.materials.enemyCage = new THREE.MeshBasicMaterial({ color: 0xff3300, wireframe: true, transparent: true, opacity: 0.8 });
+        }
+        const group = new THREE.Group();
+        const core = new THREE.Mesh(resCache.geometries.enemyCore, resCache.materials.enemyCore);
+        core.userData = { isCore: true }; group.add(core);
+        const cage = new THREE.Mesh(resCache.geometries.enemyCage, resCache.materials.enemyCage);
+        cage.userData = { isCage: true }; group.add(cage);
+        // === 修正：高度範圍改為 [-3, 1] ===
+        // === 修正：寬度範圍擴大 1.1 倍 (原本 12 -> 13.2) ===
+        group.position.set((Math.random()*13.2)-6.6, (Math.random()*4)-3, -100);
+        // =============================
+        group.userData = { type: 'enemy', active: true, rotSpeed: (Math.random() * 0.05) + 0.02 };
+        scene.add(group);
+        objects.push(group);
+    }
+
+    function spawnCitySlice(zPos) {
+        const heightLeft = 30 + Math.random() * 50;
+        const heightRight = 30 + Math.random() * 50;
+        
+        // === 優化：重複使用幾何體 ===
+        if (!resCache.geometries.box) resCache.geometries.box = new THREE.BoxGeometry(1, 1, 1);
+        if (!resCache.geometries.window) resCache.geometries.window = new THREE.BoxGeometry(1, 1, 1); // 可以跟box共用其實
+        
+        function createBuilding(x, height, z) {
+            const baseColors = [0x111122, 0x1a1a2e, 0x050510];
+            const baseColor = baseColors[Math.floor(Math.random() * baseColors.length)];
+            const buildingMat = new THREE.MeshPhongMaterial({ color: baseColor, specular: 0x222222, shininess: 30, flatShading: true });
+            
+            const mesh = new THREE.Mesh(resCache.geometries.box, buildingMat);
+            mesh.position.set(x, height/2 - 10, z);
+            mesh.scale.set(10, height, 20); 
+            
+            const edgeColor = Math.random() > 0.5 ? 0x00ffff : 0xff00ff;
+            const edgeMat = new THREE.MeshBasicMaterial({ color: edgeColor }); 
+            const edgeThick = 0.05; 
+            const corners = [{x: -0.5, z: 0.5}, {x: 0.5, z: 0.5}, {x: -0.5, z: -0.5}, {x: 0.5, z: -0.5}];
+            corners.forEach(pos => {
+                const edge = new THREE.Mesh(resCache.geometries.box, edgeMat);
+                edge.position.set(pos.x, 0, pos.z); edge.scale.set(edgeThick, 1, edgeThick); mesh.add(edge);
+            });
+            const horizEdges = [
+                {y: 0.5, z: 0.5, sx: 1, sz: edgeThick}, {y: 0.5, z: -0.5, sx: 1, sz: edgeThick},
+                {y: -0.5, z: 0.5, sx: 1, sz: edgeThick}, {y: -0.5, z: -0.5, sx: 1, sz: edgeThick},
+                {y: 0.5, x: 0.5, sx: edgeThick, sz: 1}, {y: 0.5, x: -0.5, sx: edgeThick, sz: 1},
+                {y: -0.5, x: 0.5, sx: edgeThick, sz: 1}, {y: -0.5, x: -0.5, sx: edgeThick, sz: 1}
+            ];
+            horizEdges.forEach(cfg => {
+                const edge = new THREE.Mesh(resCache.geometries.box, edgeMat);
+                edge.position.set(cfg.x || 0, cfg.y, cfg.z || 0); edge.scale.set(cfg.sx || 1, edgeThick, cfg.sz || 1); mesh.add(edge);
+            });
+            const faceX = x < 0 ? 0.51 : -0.51; 
+            const numWindows = Math.floor(Math.random() * 6) + 2; 
+            const winColors = [0x00ffff, 0xff00ff, 0xffff00];
+            for(let i=0; i<numWindows; i++) {
+                const winColor = winColors[Math.floor(Math.random()*winColors.length)];
+                const winMat = new THREE.MeshBasicMaterial({ color: winColor });
+                // 使用快取的幾何體
+                const win = new THREE.Mesh(resCache.geometries.box, winMat);
+                win.position.set(faceX, (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.8);
+                win.scale.set(0.05, 0.05, 0.2); 
+                win.userData = { isWindow: true, blinkSpeed: 2 + Math.random() * 5, baseColor: new THREE.Color(winColor) };
+                mesh.add(win);
+            }
+            scene.add(mesh);
+            sceneryObjects.push(mesh);
+        }
+        createBuilding(-35, heightLeft, zPos);
+        if(Math.random() > 0.5) createBuilding(-50, heightLeft * 0.8, zPos); 
+        createBuilding(35, heightRight, zPos);
+        if(Math.random() > 0.5) createBuilding(50, heightRight * 0.8, zPos);
+    }
+
+    function createDetailedShip() {
+        shipGlowMats = []; 
+        const bodyGeo = new THREE.ConeGeometry(0.3, 3, 8); bodyGeo.rotateX(Math.PI / 2);
+        const bodyMat = new THREE.MeshPhongMaterial({ color: 0x222222, specular: 0xaaaaaa, shininess: 100, flatShading: false });
+        const body = new THREE.Mesh(bodyGeo, bodyMat); playerGroup.add(body);
+        const cockpitGeo = new THREE.BoxGeometry(0.3, 0.2, 0.8);
+        const cockpitMat = new THREE.MeshBasicMaterial({ color: 0x00ffff }); 
+        const cockpit = new THREE.Mesh(cockpitGeo, cockpitMat); cockpit.position.set(0, 0.2, -0.2); playerGroup.add(cockpit);
+        shipGlowMats.push(cockpitMat);
+        const wingShape = new THREE.Shape();
+        wingShape.moveTo(0, 0); wingShape.lineTo(1.5, -0.5); wingShape.lineTo(1.5, -1.0); wingShape.lineTo(0, -0.5);
+        const wingExtrude = new THREE.ExtrudeGeometry(wingShape, { depth: 0.1, bevelEnabled: false });
+        const wingMat = new THREE.MeshPhongMaterial({ color: 0x333333, specular: 0xffffff });
+        const leftWing = new THREE.Mesh(wingExtrude, wingMat); leftWing.rotation.x = Math.PI / 2; leftWing.position.set(0.2, 0, 0.5); playerGroup.add(leftWing);
+        const rightWing = new THREE.Mesh(wingExtrude, wingMat); rightWing.rotation.x = Math.PI / 2; rightWing.rotation.y = Math.PI; rightWing.position.set(-0.2, 0, 0.5); playerGroup.add(rightWing);
+        const stripeMat = new THREE.MeshBasicMaterial({ color: 0xff0055 }); shipGlowMats.push(stripeMat); 
+        const bodyStripeGeo = new THREE.BoxGeometry(0.05, 0.05, 2);
+        const s1 = new THREE.Mesh(bodyStripeGeo, stripeMat); s1.position.set(0.25, 0, 0); playerGroup.add(s1);
+        const s2 = new THREE.Mesh(bodyStripeGeo, stripeMat); s2.position.set(-0.25, 0, 0); playerGroup.add(s2);
+        const wingStripeGeo = new THREE.BoxGeometry(1.2, 0.05, 0.05);
+        const ws1 = new THREE.Mesh(wingStripeGeo, stripeMat); ws1.position.set(0.9, 0, 0); ws1.rotation.y = -0.3; playerGroup.add(ws1);
+        const ws2 = new THREE.Mesh(wingStripeGeo, stripeMat); ws2.position.set(-0.9, 0, 0); ws2.rotation.y = 0.3; playerGroup.add(ws2);
+        const engineGeo = new THREE.CylinderGeometry(0.1, 0.2, 0.5, 8); engineGeo.rotateX(Math.PI / 2);
+        const engineMat = new THREE.MeshBasicMaterial({ color: 0xffaa00 }); 
+        const engine = new THREE.Mesh(engineGeo, engineMat); engine.position.z = 1.6; playerGroup.add(engine);
+    }
+
+    function initClient() {
+        elHostView.classList.add('hidden'); elClientView.classList.remove('hidden');
+        peer = new Peer(peerConfig);
+        peer.on('open', (id) => {
+            document.getElementById('client-id-display').innerText = id;
+            elClientStatus.innerText = "Peer Open. Connecting to Host...";
+            connectToHost(targetHostId);
+        });
+        peer.on('disconnected', () => { elClientStatus.innerText = "Connection lost. Reconnecting..."; peer.reconnect(); });
+        peer.on('error', (err) => { elClientStatus.innerText = "Error: " + err.type; });
+        setupClientControls();
+    }
+
+    function connectToHost(hostId) {
+        if (!hostId) return;
+        conn = peer.connect(hostId);
+        conn.on('open', () => {
+            elClientStatus.innerText = "Connected! Sending Auth..."; elClientStatus.style.color = "#0f0";
+            conn.send({ type: 'auth', pass: CONF.passcode });
+            setTimeout(() => { conn.send({ type: 'calibration_done' }); elClientStatus.innerText = "Ready to Fly"; }, 1000);
+        });
+        conn.on('data', (data) => {
+            if (data.type === 'auth_result' && !data.ok) elClientStatus.innerText = "Auth Failed!";
+            if (data.type === 'haptic' && navigator.vibrate) navigator.vibrate(data.pattern);
+        });
+        conn.on('close', () => { elClientStatus.innerText = "Host Disconnected"; elClientStatus.style.color = "#f00"; });
+        conn.on('error', (err) => { elClientStatus.innerText = "Conn Error: " + err; });
+    }
+
+    function setupClientControls() {
+        let dragging = false, startX, startY;
+        elJoystick.addEventListener('pointerdown', (e) => { dragging = true; startX = e.clientX; startY = e.clientY; elKnob.style.transition = 'none'; });
+        window.addEventListener('pointermove', (e) => {
+            if (!dragging) return;
+            const maxDist = 100; let dx = e.clientX - startX, dy = e.clientY - startY, dist = Math.sqrt(dx*dx + dy*dy);
+            if (dist > maxDist) { dx = (dx / dist) * maxDist; dy = (dy / dist) * maxDist; }
+            elKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+            sendInput(dx / maxDist, -(dy / maxDist));
+        });
+        window.addEventListener('pointerup', () => { dragging = false; elKnob.style.transition = '0.2s'; elKnob.style.transform = `translate(-50%, -50%)`; sendInput(0, 0); });
+        
+        btnGas.addEventListener('pointerdown', () => { inputHost.gas = true; btnGas.classList.add('active'); if(navigator.vibrate) navigator.vibrate(50); sendInput(); });
+        btnGas.addEventListener('pointerup', () => { inputHost.gas = false; btnGas.classList.remove('active'); sendInput(); });
+        btnFire.addEventListener('pointerdown', () => { inputHost.fire = true; btnFire.classList.add('active'); sendInput(); });
+        btnFire.addEventListener('pointerup', () => { inputHost.fire = false; btnFire.classList.remove('active'); sendInput(); });
+
+        function sendInput(roll, pitch) {
+            if (roll !== undefined) { inputHost.roll = roll; inputHost.pitch = pitch; }
+            if (conn && conn.open) conn.send({ type: 'flight_input', pitch: inputHost.pitch, roll: inputHost.roll, gas: inputHost.gas, fire: inputHost.fire });
+        }
+        setInterval(() => { if (conn && conn.open) conn.send({ type: 'flight_input', pitch: inputHost.pitch, roll: inputHost.roll, gas: inputHost.gas, fire: inputHost.fire }); }, 100);
+    }
+
+    function initHost() {
+        peer = new Peer(peerConfig);
+        peer.on('open', (id) => {
+            elHostId.innerText = "ID: " + id; elStatus.innerText = "Waiting for Pilot...";
+            elHostId.style.cursor = "pointer"; elHostId.title = "Click to Copy ID";
+            elHostId.onclick = () => {
+                const textarea = document.createElement('textarea'); textarea.value = id;
+                textarea.style.position = 'fixed'; textarea.style.opacity = '0';
+                textarea.style.userSelect = 'text'; textarea.style.webkitUserSelect = 'text';
+                document.body.appendChild(textarea); textarea.select(); textarea.setSelectionRange(0, 99999);
+                try {
+                    if (document.execCommand('copy')) {
+                        showFloatingText("ID COPIED!", "#0f0");
+                        const originalText = elHostId.innerText; elHostId.innerText = "COPIED!"; elHostId.style.color = "#0f0"; elHostId.style.pointerEvents = "none";
+                        setTimeout(() => { elHostId.innerText = originalText; elHostId.style.color = "#ff0"; elHostId.style.pointerEvents = "auto"; }, 1000);
+                    } else log("Copy failed");
+                } catch (err) { log("Copy error: " + err); }
+                document.body.removeChild(textarea);
+            };
+            
+            const currentUrl = window.location.href.split('?')[0];
+            if (currentUrl.startsWith('blob:') || currentUrl.startsWith('file:')) {
+                document.getElementById("qrcode").innerHTML = `<div class="preview-warning"><strong>PREVIEW MODE</strong><br>Mobile N/A<br>Export .html</div>`;
+            } else {
+                const payload = JSON.stringify({ hostId: id, passcode: CONF.passcode });
+                new QRCode(document.getElementById("qrcode"), { text: payload, width: 180, height: 180 });
+            }
+            log("HOST READY.");
+        });
+        peer.on('disconnected', () => { log("Reconnecting..."); peer.reconnect(); });
+        peer.on('connection', (c) => {
+            if (conn && conn.open) { c.close(); return; }
+            log("DEVICE CONNECTED!"); conn = c;
+            c.on('data', (data) => handleHostData(data));
+            c.on('close', () => handleDisconnect());
+        });
+        initGameEngine();
+    }
+
+    function handleHostData(data) {
+        if(data.type === 'auth' && data.pass === CONF.passcode) {
+            conn.send({ type: 'auth_result', ok: true });
+            elPanelConnect.classList.add('hidden'); elPreviewControls.classList.add('hidden'); elPanelReady.classList.remove('hidden'); elDisconnectBtn.classList.remove('hidden');
+        } else if(data.type === 'calibration_done') {
+            elCalibStatus.innerText = "SYSTEM READY"; elCalibStatus.style.color = "#0f0"; elCalibStatus.style.animation = "none";
+            elStartBtn.classList.remove('hidden'); elForceStartBtn.classList.add('hidden'); sendHapticHost(200);
+        } else if(data.type === 'flight_input') {
+            inputHost.pitch = data.pitch; inputHost.roll = data.roll; inputHost.gas = data.gas; inputHost.fire = data.fire;
+            updateHUDHost();
+        }
+    }
+
+    function sendHapticHost(pattern) {
+        if(conn && conn.open) conn.send({ type: 'haptic', pattern });
+        const indicator = document.getElementById('vib-indicator');
+        if(indicator) { indicator.classList.add('vib-active'); setTimeout(() => indicator.classList.remove('vib-active'), 200); }
+    }
+
+    function handleDisconnect() {
+        conn = null; gameActive = false;
+        elPanelConnect.classList.remove('hidden'); elPreviewControls.classList.remove('hidden'); elPanelReady.classList.add('hidden'); elStartBtn.classList.add('hidden'); elDisconnectBtn.classList.add('hidden');
+        elGameOver.classList.add('hidden'); elStatus.innerText = "Waiting for Pilot..."; elStatus.style.color = "orange";
+        document.getElementById('connect-panel').classList.remove('hidden');
+        resetGameHost();
+    }
+
+    function initGameEngine() {
+        scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0x000205, 0.02); 
+        camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 2, 5);
+        renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setSize(window.innerWidth, window.innerHeight); elHostView.appendChild(renderer.domElement);
+        
+        const renderScene = new THREE.RenderPass(scene, camera);
+        const bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 1.5, 0.4, 0.85);
+        bloomPass.threshold = 0; bloomPass.strength = 1.2; bloomPass.radius = 0.5; 
+        composer = new THREE.EffectComposer(renderer); composer.addPass(renderScene); composer.addPass(bloomPass);
+
+        const ambientLight = new THREE.AmbientLight(0x404040); scene.add(ambientLight);
+        const dirLight = new THREE.DirectionalLight(0xaaccff, 0.8); dirLight.position.set(0, 10, 5); scene.add(dirLight);
+
+        playerGroup = new THREE.Group(); scene.add(playerGroup);
+        createDetailedShip();
+        const gridHelper = new THREE.GridHelper(300, 50, 0xff00ff, 0x110022); gridHelper.position.y = -5; scene.add(gridHelper);
+
+        window.addEventListener('resize', () => {
+            if(isClientMode) return;
+            camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight); composer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        for(let i=0; i<10; i++) spawnCitySlice(-20 - i*20);
+        animateHost();
+        window.updateShipColorHost = function() {
+            const c = parseInt(COLOR_CSS[currentColorIndex].replace('#','0x'));
+            shipGlowMats.forEach(mat => mat.color.setHex(c));
+            updateHUDHost();
+        };
+        window.updateShipColorHost();
+    }
+
+    function updateHUDHost() {
+        document.getElementById('hud-color').innerText = COLOR_NAMES[currentColorIndex];
+        document.getElementById('hud-color').style.color = COLOR_CSS[currentColorIndex];
+        document.getElementById('hud-color-icon').style.background = COLOR_CSS[currentColorIndex];
+        document.getElementById('hud-fire').style.color = inputHost.fire ? '#f00' : '#333';
+        document.getElementById('hud-pitch').innerText = inputHost.pitch.toFixed(2);
+        document.getElementById('hud-roll').innerText = inputHost.roll.toFixed(2);
+    }
+
+    function resetGameHost() {
+        score = 0; timeLeft = 30.0; speed = 0.5; isGameOver = false; currentColorIndex = 0; fireRainActive = false; screenShake = 0; cameraShake = 0; spawnDistanceCounter = 0;
+        document.getElementById('host-view').style.transform = `translate(0px, 0px)`;
+        elGameOver.classList.add('hidden');
+        playerGroup.position.set(0, 2, 0); playerGroup.rotation.set(0, 0, 0);
+        objects.forEach(o => scene.remove(o)); objects = [];
+        bullets.forEach(b => scene.remove(b)); bullets = [];
+        particles.forEach(p => scene.remove(p)); particles = [];
+        shockwaves.forEach(w => scene.remove(w)); shockwaves = [];
+        exhaustParticles.forEach(e => scene.remove(e)); exhaustParticles = [];
+        sceneryObjects.forEach(s => scene.remove(s)); sceneryObjects = [];
+        for(let i=0; i<10; i++) spawnCitySlice(-20 - i*20);
+        if (window.updateShipColorHost) window.updateShipColorHost();
+        updateScoreBoard();
+        lastTime = Date.now();
+    }
+
+    function updateScoreBoard() {
+        elScore.innerText = "SCORE: " + score;
+        elTime.innerText = "TIME: " + timeLeft.toFixed(1);
+        let rate = (speed / 0.5).toFixed(2);
+        elSpeed.innerText = `SPEED: x${rate}`;
+        if (timeLeft < 10) elTime.classList.add('time-danger'); else elTime.classList.remove('time-danger');
+    }
+    
+    function triggerDamageEffect(intensity = 1.0) {
+        elDamageOverlay.style.opacity = "1"; setTimeout(() => elDamageOverlay.style.opacity = "0", 300 * intensity);
+        cameraShake = 0.8 * intensity; screenShake = 20 * intensity;
+    }
+
+    function animateHost() {
+        requestAnimationFrame(animateHost);
+        let now = Date.now(); let dt = (now - lastTime) / 1000; lastTime = now;
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+            let p = particles[i]; p.position.add(p.userData.vel); p.position.z += speed;
+            p.userData.life -= 0.05; p.scale.setScalar(Math.max(0, p.userData.life));
+            p.rotation.x += p.userData.rotSpeed.x; p.rotation.y += p.userData.rotSpeed.y;
+            if (p.userData.life <= 0) { scene.remove(p); particles.splice(i, 1); }
+        }
+        for (let i = shockwaves.length - 1; i >= 0; i--) {
+            let w = shockwaves[i]; w.scale.multiplyScalar(1.1); w.material.opacity -= 0.05; w.position.z += speed;
+            if (w.material.opacity <= 0) { scene.remove(w); shockwaves.splice(i, 1); }
+        }
+        for(let i = exhaustParticles.length - 1; i >= 0; i--) {
+            let p = exhaustParticles[i]; p.position.z += p.userData.velZ; p.userData.life -= dt;
+            if (p.userData.life < p.userData.maxLife * 0.5) p.material.color.setHex(0xff5500);
+            p.scale.setScalar(Math.max(0, p.userData.life));
+            if(p.userData.life <= 0) { scene.remove(p); exhaustParticles.splice(i, 1); }
+        }
+        if (gameActive) spawnEngineParticle();
+if (!gameActive) {
+            playerGroup.rotation.z += 0.01; playerGroup.rotation.x = Math.sin(now*0.001) * 0.2;
+            if (isGameOver && (keys.w || keys.s || keys.a || keys.d)) { resetGameHost(); gameActive = true; }
+            composer.render(); return;
+        }
+
+        if (inputHost.gas && !lastGasState) { currentColorIndex = (currentColorIndex + 1) % 3; window.updateShipColorHost(); sendHapticHost(10); }
+        lastGasState = inputHost.gas;
+
+        timeLeft -= dt; if(speed < 0.8) speed += 0.00002; // MAX SPEED AND ACCELERATION ADJUSTED HERE
+        if (timeLeft >= 60 && !fireRainActive) { fireRainActive = true; log("WARP ZONE!"); showFloatingText("WARP SPEED!", "#0ff"); sendHapticHost([50,50,50]); }
+        if (timeLeft <= 0) { timeLeft = 0; gameActive = false; isGameOver = true; elGameOver.innerHTML = `GAME OVER<br><div style="font-size:30px; color:#ff0; margin-top:10px;">SCORE: ${score}</div><div style="font-size: 20px; color: white; margin-top: 10px;">PRESS WASD TO RESTART</div>`; elGameOver.classList.remove('hidden'); }
+        updateScoreBoard();
+
+        if (!conn) {
+            const targetPitch = (keys.s ? 1 : 0) - (keys.w ? 1 : 0); const targetRoll = (keys.d ? 1 : 0) - (keys.a ? 1 : 0);
+            inputHost.pitch += (targetPitch - inputHost.pitch) * 0.1; inputHost.roll += (targetRoll - inputHost.roll) * 0.1;
+            updateHUDHost();
+        }
+
+        const targetY = -inputHost.pitch * 10 + 2; playerGroup.position.y += (targetY - playerGroup.position.y) * 0.1;
+        const targetX = inputHost.roll * 25; playerGroup.position.x += (targetX - playerGroup.position.x) * 0.05;
+        playerGroup.rotation.z += (-inputHost.roll * Math.PI / 2 - playerGroup.rotation.z) * 0.1; playerGroup.rotation.x = -inputHost.pitch * 0.5;
+        
+        // === 修正：加入飛機 Z 軸歸位機制，避免後座力累積導致判定失效 ===
+        // 使用 Lerp 讓飛機平滑回到 Z=0
+        playerGroup.position.z += (0 - playerGroup.position.z) * 0.05;
+        // ========================================================
+
+        camera.lookAt(playerGroup.position.x, playerGroup.position.y - 3.0, playerGroup.position.z - 20);
+        const camTargetX = playerGroup.position.x; 
+        
+        // === 這裡修改了相機的高度追蹤，讓相機隨著 Pitch 移動，減緩準心跑出畫面 ===
+        const camTargetY = playerGroup.position.y + 1.5 + (inputHost.pitch * 8.0); 
+        // ====================================================================
+        
+        const camTargetZ = playerGroup.position.z + 5.0;
+
+        if (cameraShake > 0) {
+            camera.position.x = camTargetX + (Math.random()-0.5)*cameraShake; camera.position.y = camTargetY + (Math.random()-0.5)*cameraShake; camera.position.z = camTargetZ + (Math.random()-0.5)*cameraShake*0.5;
+            cameraShake *= 0.9; if(cameraShake < 0.01) cameraShake = 0;
+        } else { camera.position.set(camTargetX, camTargetY, camTargetZ); }
+        
+        if(screenShake > 0) {
+            const sx = (Math.random()-0.5) * screenShake; const sy = (Math.random()-0.5) * screenShake;
+            document.getElementById('host-view').style.transform = `translate(${sx}px, ${sy}px)`;
+            screenShake *= 0.85; if(screenShake < 0.5) { screenShake = 0; document.getElementById('host-view').style.transform = `translate(0px, 0px)`; }
+        }
+
+        if (inputHost.fire) {
+             if(!playerGroup.userData.lastShot || now - playerGroup.userData.lastShot > 200) {
+                 shoot(); playerGroup.userData.lastShot = now;
+             }
+        }
+
+        spawnDistanceCounter -= speed;
+        if (spawnDistanceCounter <= 0) {
+            spawnDistanceCounter = 40 + (Math.random() * 10 - 5);
+            if (Math.random() > 0.5) spawnRing(); else spawnEnemy();
+        }
+        
+        if (frame % 40 === 0) spawnCitySlice(-200);
+        if (fireRainActive) { for(let k=0; k<2; k++) { const geo = new THREE.SphereGeometry(0.2, 8, 8); const color = Math.random()>0.5 ? 0xffaa00 : 0xff5500; const fb = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({color})); fb.position.set((Math.random()*60)-30, (Math.random()*40)-10, -100); fb.userData = { type: 'fireball' }; scene.add(fb); objects.push(fb); } }
+
+        for (let i = sceneryObjects.length - 1; i >= 0; i--) {
+            let s = sceneryObjects[i]; s.position.z += speed;
+            s.children.forEach(child => {
+                if (child.userData.isWindow) {
+                    const intensity = 0.5 + 0.5 * Math.sin(now * 0.005 * child.userData.blinkSpeed + child.position.x);
+                    child.material.color.copy(child.userData.baseColor).multiplyScalar(intensity);
+                }
+            });
+            if (s.position.z > 20) { scene.remove(s); sceneryObjects.splice(i, 1); }
+        }
+
+        for (let i = objects.length - 1; i >= 0; i--) {
+            let obj = objects[i]; obj.position.z += speed; obj.rotation.z += 0.02;
+
+            if (obj.userData.type === 'ring' && fireRainActive) {
+                 obj.position.x = obj.userData.initX + Math.sin(now * 0.002 + obj.userData.phase) * 5; obj.rotation.z += 0.02;
+            } else if (obj.userData.type === 'ring') obj.rotation.z += 0.02;
+
+            if (obj.userData.type === 'enemy') {
+                obj.rotation.x += obj.userData.rotSpeed; obj.rotation.z += obj.userData.rotSpeed;
+                obj.children.forEach(child => {
+                    if (child.userData.isCore) { child.scale.setScalar(1.0 + Math.sin(now * 0.01) * 0.2); child.rotation.y -= 0.1; }
+                    if (child.userData.isCage) child.rotation.x += 0.02;
+                });
+            }
+
+            if (obj.userData.active) {
+                if (obj.userData.type === 'enemy') {
+                    let dx = obj.position.x - playerGroup.position.x;
+                    let dy = obj.position.y - playerGroup.position.y;
+                    let dz = obj.position.z - playerGroup.position.z;
+                    let dist3d = Math.sqrt(dx*dx + dy*dy + dz*dz);
+                    if (dist3d < 10.0) { // Keep using 3D distance for now as requested earlier
+                        timeLeft -= 3.0; createExplosion(obj.position, 0xff0000, 'heavy'); createExplosion(playerGroup.position, 0xffaa00, 'normal');
+                        triggerDamageEffect(); sendHapticHost([50,100,50]);
+                        obj.userData.active = false; scene.remove(obj); objects.splice(i, 1);
+                        log("PROXIMITY EXPLOSION! -3s"); showFloatingText("EXPLODED! -3s", "#f00"); continue;
+                    }
+                }
+                
+                if (obj.userData.type === 'ring' && obj.position.z > playerGroup.position.z) {
+                    obj.userData.active = false; // Prevent re-triggering
+                    
+                    let dx = obj.position.x - playerGroup.position.x;
+                    let dy = obj.position.y - playerGroup.position.y;
+                    let dist = Math.sqrt(dx*dx + dy*dy);
+
+                    if (dist < 2.75) {
+                        // CASE: 通過圓環中心
+                        if (obj.userData.colorIdx === currentColorIndex) {
+                            // MATCH: 顏色正確 (綠色) + 特效
+                            timeLeft += 5.0;
+                            obj.material.color.setHex(0x00ff00); // 變綠
+                            createRingEffect(obj.position, 0x00ff00); // 粒子特效
+                            sendHapticHost(50);
+                            showFloatingText("PERFECT! +5s", "#0f0");
+                        } else {
+                            // MISMATCH: 顏色錯誤但通過 (白色)
+                            obj.material.color.setHex(0xffffff); // 變白
+                            showFloatingText("WRONG COLOR", "#fff");
+                        }
+                    } else if (dist < 4.95) {
+                        // CASE: 撞到環 (紅色)
+                        timeLeft -= 1.0;
+                        obj.material.color.setHex(0xff0000); // 變紅
+                        createExplosion(obj.position, 0xff0000, 'normal');
+                        sendHapticHost([50,50]);
+                        showFloatingText("IMPACT! -1s", "#fa0");
+                        cameraShake = 0.5;
+                        triggerDamageEffect(0.5);
+                    } else {
+                        // CASE: 完全錯過 (紅色)
+                        timeLeft -= 3.0;
+                        obj.material.color.setHex(0xff0000); // 變紅
+                        
+                        // Copying effects from IMPACT case:
+                        createExplosion(obj.position, 0xff0000, 'normal');
+                        sendHapticHost([50,50]);
+                        showFloatingText("MISS! -3s", "#f00"); // Keep text as MISS but add effects
+                        cameraShake = 0.5;
+                        triggerDamageEffect(0.5);
+                    }
+                }
+            }
+            // === 修正：物件清除條件改為相對飛機位置，而非固定值 ===
+            // 避免飛機因後座力後退時，物件在到達飛機前就被刪除
+            if (obj.position.z > playerGroup.position.z + 20) { scene.remove(obj); objects.splice(i, 1); }
+            // ===================================================
+        }
+        
+        for (let i = bullets.length - 1; i >= 0; i--) {
+            let b = bullets[i];
+            
+            // === 關鍵修改：子彈移動邏輯 (使用速度向量) ===
+            if (b.userData.velocity) {
+                b.position.add(b.userData.velocity);
+            } else {
+                b.position.z -= 2.5; // 兼容舊邏輯
+            }
+            // ===========================================
+
+            if (b.position.distanceTo(playerGroup.position) > 200) { scene.remove(b); bullets.splice(i, 1); continue; }
+            for (let j = objects.length - 1; j >= 0; j--) {
+                let obj = objects[j];
+                if (obj.userData.type === 'enemy' && obj.userData.active) {
+                    if (b.position.distanceTo(obj.position) < 3) {
+                        createExplosion(obj.position, 0xffaa00, 'normal');
+                        scene.remove(obj); objects.splice(j, 1);
+                        scene.remove(b); bullets.splice(i, 1);
+                        score++; sendHapticHost(20); break;
+                    }
+                }
+            }
+        }
+        composer.render();
+        frame++;
+    }
+
+    elStartBtn.addEventListener('click', () => { document.getElementById('connect-panel').classList.add('hidden'); resetGameHost(); gameActive = true; });
+    elForceStartBtn.addEventListener('click', () => { document.getElementById('connect-panel').classList.add('hidden'); resetGameHost(); gameActive = true; });
+    elDebugBtn.addEventListener('click', () => { document.getElementById('connect-panel').classList.add('hidden'); resetGameHost(); gameActive = true; elDisconnectBtn.classList.remove('hidden'); });
+    elDisconnectBtn.addEventListener('click', handleDisconnect);
+
+    window.addEventListener('keydown', (e) => {
+        if(isClientMode) return;
+        const k = e.key.toLowerCase();
+        if(k==='w' || e.key==='ArrowUp') keys.w = true;
+        if(k==='s' || e.key==='ArrowDown') keys.s = true;
+        if(k==='a' || e.key==='ArrowLeft') keys.a = true;
+        if(k==='d' || e.key==='ArrowRight') keys.d = true;
+        if(e.code==='Space') {
+             if(isGameOver) { resetGameHost(); gameActive = true; }
+             else if(!gameActive && !elStartBtn.classList.contains('hidden')) elStartBtn.click();
+             else inputHost.fire = true;
+        }
+        if(e.key==='Shift') inputHost.gas = true;
+    });
+    window.addEventListener('keyup', (e) => {
+        if(isClientMode) return;
+        const k = e.key.toLowerCase();
+        if(k==='w' || e.key==='ArrowUp') keys.w = false;
+        if(k==='s' || e.key==='ArrowDown') keys.s = false;
+        if(k==='a' || e.key==='ArrowLeft') keys.a = false;
+        if(k==='d' || e.key==='ArrowRight') keys.d = false;
+        if(e.code==='Space') inputHost.fire = false;
+        if(e.key==='Shift') inputHost.gas = false;
+    });
+
+    if (isClientMode) initClient(); else initHost();
+</script>
+</body>
+</html>
